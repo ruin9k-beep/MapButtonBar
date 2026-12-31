@@ -2,9 +2,8 @@
 ## Title: MapButtonBar
 ## Notes: Gathers the minimap buttons of your other addons into one box. Type /mapbar.
 ## Author: ruin9k
-## Version: 0.5.0
+## Version: 0.5.1
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
-## AddonCompartmentFunc: MapButtonBar_OnAddonCompartmentClick
 ## SavedVariables: MapButtonBarDB
 
 # WoW Forever. The 1.12 client loads MapButtonBar.toc instead.

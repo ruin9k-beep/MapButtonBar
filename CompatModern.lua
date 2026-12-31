@@ -65,12 +65,3 @@ function C.NameOf(f)
     if f == MailFrame() then return MAIL end
     return f:GetName()
 end
-
--- The entry in the game's own addon menu by the minimap.
-function MapButtonBar_OnAddonCompartmentClick(_, button)
-    if button == "RightButton" then
-        MapButtonBar.ToggleOptions()
-    else
-        MapButtonBar.SetMinimized(not MapButtonBar.db.minimized)
-    end
-end
