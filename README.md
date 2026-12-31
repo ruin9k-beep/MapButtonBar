@@ -25,3 +25,7 @@ Copy this folder into `Interface/AddOns/`, make sure it is named `MapButtonBar`,
 
 ## A button was missed?
 Open an issue with the name of the addon.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, change and share for noncommercial purposes. Selling it is not allowed.
