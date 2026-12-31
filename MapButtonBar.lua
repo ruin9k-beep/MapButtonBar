@@ -1,8 +1,21 @@
 -- MapButtonBar: gathers other addons' minimap buttons into one box.
--- WoW 1.12 client, Lua 5.0: no "#", no "%" operator, no string methods.
+-- Written for the 1.12 client, Lua 5.0: no "#", no "%" operator, no string
+-- methods. WoW Forever runs it too, through CompatModern.lua.
 
 MapButtonBar = {}        -- what Options.lua uses
 local MBB = MapButtonBar
+
+local C = MapButtonBarCompat or {}      -- filled in on WoW Forever only
+local getn = C.getn or table.getn
+local mod = C.mod or math.mod
+local CreateFrame = C.CreateFrame or CreateFrame
+local FindFrame = C.FindFrame or getglobal
+local NameOf = C.NameOf or function(f) return f:GetName() end
+local IsRing = C.IsRing or function(texture)
+    return type(texture) == "string"
+        and string.find(string.lower(texture), "minimap%-trackingborder") ~= nil
+end
+local Untouchable = C.Untouchable or function() return false end
 
 local BUTTON = 32        -- buttons are 29 to 33 wide; db.spacing goes between
 local PAD = 10           -- box edge, also the part you drag
@@ -17,6 +30,9 @@ local STOCK = {
     MinimapZoneTextButton = true, MiniMapPing = true, MinimapPing = true,
     MiniMapTrackingFrame = true, MiniMapMeetingStoneFrame = true,
     GameTimeFrame = true,
+    -- WoW Forever
+    TimeManagerClockButton = true, AddonCompartmentFrame = true,
+    ExpansionLandingPageMinimapButton = true, HybridMinimap = true,
 }
 
 -- The game's own buttons that do belong in the box. Taken by name, because
@@ -34,6 +50,7 @@ local GAME = {
 local PINS = {
     "pfMiniMapPin", "GatherNote", "GatherMatePin", "FishingExtravaganzaMini",
     "MiniNotePOI", "FWGMinimapPOI", "QuestieNote", "CartographerNotes",
+    "QuestieFrame", "HandyNotes",
 }
 
 -- Buttons whose name says nothing about the minimap.
@@ -87,15 +104,9 @@ end
 -- The round gold border nearly every minimap button wears.
 local function HasRing(f)
     local regions = { f:GetRegions() }
-    for i = 1, table.getn(regions) do
+    for i = 1, getn(regions) do
         local r = regions[i]
-        if r:GetObjectType() == "Texture" then
-            local path = r:GetTexture()
-            if type(path) == "string"
-                and string.find(string.lower(path), "minimap%-trackingborder") then
-                return true
-            end
-        end
+        if r:GetObjectType() == "Texture" and IsRing(r:GetTexture()) then return true end
     end
     return false
 end
@@ -105,22 +116,22 @@ end
 local function SelfOrChild(f, test)
     if test(f) then return true end
     local children = { f:GetChildren() }
-    for i = 1, table.getn(children) do
+    for i = 1, getn(children) do
         if test(children[i]) then return true end
     end
     return false
 end
 
 local function IsPin(name)
-    for i = 1, table.getn(PINS) do
+    for i = 1, getn(PINS) do
         if string.find(name, PINS[i], 1, true) == 1 then return true end
     end
     return false
 end
 
 local function LooksLikeButton(f)
-    if f == bar or f == toggle or byFrame[f] then return false end
-    local name = f:GetName()
+    if f == bar or f == toggle or byFrame[f] or Untouchable(f) then return false end
+    local name = NameOf(f)
     if name and (STOCK[name] or GAME[name] or IsPin(name)) then return false end
     local w, h = f:GetWidth(), f:GetHeight()
     if w < MIN_SIZE or w > MAX_SIZE or h < MIN_SIZE or h > MAX_SIZE then return false end
@@ -153,10 +164,12 @@ local BLOCKED = {
 }
 local DRAG = { "OnDragStart", "OnDragStop" }
 local function Nothing() end
+-- WoW Forever's mail icon tells its parent to arrange itself.
+bar.Layout, closet.Layout = Nothing, Nothing
 
 local function EachDescendant(f, fn)
     local children = { f:GetChildren() }
-    for i = 1, table.getn(children) do
+    for i = 1, getn(children) do
         fn(children[i])
         EachDescendant(children[i], fn)
     end
@@ -180,11 +193,11 @@ end
 
 local function Capture(f)
     local rec = {
-        frame = f, name = f:GetName() or "(unnamed)",
+        frame = f, name = NameOf(f) or "(unnamed)",
         parent = f:GetParent(), strata = f:GetFrameStrata(), level = f:GetFrameLevel(),
         call = {}, own = {}, above = {}, drags = {}, points = {},
     }
-    for i = 1, table.getn(BLOCKED) do
+    for i = 1, getn(BLOCKED) do
         local m = BLOCKED[i]
         rec.own[m] = rawget(f, m)    -- usually nil; some addons wrap methods
         rec.call[m] = f[m]
@@ -195,7 +208,7 @@ local function Capture(f)
 
     -- Dragging would only scramble the addon's saved minimap position.
     local function TakeDrags(frame)
-        for i = 1, table.getn(DRAG) do
+        for i = 1, getn(DRAG) do
             local handler = frame:GetScript(DRAG[i])
             if handler then
                 table.insert(rec.drags, { frame, DRAG[i], handler })
@@ -211,14 +224,14 @@ local function Capture(f)
 
     MoveTo(rec, db.hidden[rec.name] and closet or bar)
 
-    for i = 1, table.getn(BLOCKED) do f[BLOCKED[i]] = Nothing end
+    for i = 1, getn(BLOCKED) do f[BLOCKED[i]] = Nothing end
     -- Addons ask IsVisible to learn if their button is turned on. A closed box
     -- would make that a wrong "no".
     f.IsVisible = function() return f:IsShown() end
     -- Remember where the addon wants its button, for when we give it back.
     f.ClearAllPoints = function() rec.points = {} end
     f.SetPoint = function(_, a, b, c, d, e)
-        for i = table.getn(rec.points), 1, -1 do
+        for i = getn(rec.points), 1, -1 do
             if rec.points[i][1] == a then table.remove(rec.points, i) end
         end
         table.insert(rec.points, { a, b, c, d, e })
@@ -230,12 +243,12 @@ end
 
 local function Release(rec)
     local f = rec.frame
-    for i = 1, table.getn(BLOCKED) do f[BLOCKED[i]] = rec.own[BLOCKED[i]] end
+    for i = 1, getn(BLOCKED) do f[BLOCKED[i]] = rec.own[BLOCKED[i]] end
     f:SetParent(rec.parent or UIParent)
     f:SetFrameStrata(rec.strata)
     SetLevels(rec, rec.level)
     f:ClearAllPoints()
-    for i = 1, table.getn(rec.points) do
+    for i = 1, getn(rec.points) do
         local p = rec.points[i]
         if type(p[2]) == "number" then           -- SetPoint(point, x, y)
             f:SetPoint(p[1], p[2], p[3])
@@ -245,8 +258,8 @@ local function Release(rec)
             f:SetPoint(p[1], p[2], p[3] or p[1], p[4] or 0, p[5] or 0)
         end
     end
-    if table.getn(rec.points) == 0 then f:SetPoint("CENTER", Minimap, "CENTER", 0, -80) end
-    for i = 1, table.getn(rec.drags) do
+    if getn(rec.points) == 0 then f:SetPoint("CENTER", Minimap, "CENTER", 0, -80) end
+    for i = 1, getn(rec.drags) do
         local d = rec.drags[i]
         d[1]:SetScript(d[2], d[3])
     end
@@ -354,7 +367,7 @@ PlaceToggle()
 
 local function PlaceInCell(index, setPoint, frame)
     local cell = BUTTON + db.spacing
-    local col = math.mod(index, db.columns)
+    local col = mod(index, db.columns)
     local row = math.floor(index / db.columns)
     setPoint(frame, "CENTER", bar, "TOPLEFT",
         PAD + cell * col + BUTTON / 2, -(PAD + cell * row + BUTTON / 2))
@@ -369,7 +382,7 @@ local function Layout()
         return
     end
     local count = 0
-    for i = 1, table.getn(captured) do
+    for i = 1, getn(captured) do
         local rec = captured[i]
         rec.shown = rec.frame:IsShown()
         MoveTo(rec, db.hidden[rec.name] and closet or bar)
@@ -424,7 +437,7 @@ toggle:SetScript("OnEnter", ShowTip)
 toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 local function ShownChanged()
-    for i = 1, table.getn(captured) do
+    for i = 1, getn(captured) do
         if captured[i].frame:IsShown() ~= captured[i].shown then return true end
     end
     return false
@@ -440,7 +453,7 @@ local function Label(name)
     if GAME[name] then return GAME[name] end
     local label = string.gsub(name, "^LibDBIcon10_", "")
     for pass = 1, 2 do
-        for i = 1, table.getn(ENDINGS) do label = string.gsub(label, ENDINGS[i], "") end
+        for i = 1, getn(ENDINGS) do label = string.gsub(label, ENDINGS[i], "") end
     end
     if label == "" then return name end
     return label
@@ -450,7 +463,7 @@ MBB.Label = Label
 -- Buttons not placed by hand yet go to the end, by name.
 local function Sort()
     local place = {}
-    for i = 1, table.getn(db.order) do place[db.order[i]] = i end
+    for i = 1, getn(db.order) do place[db.order[i]] = i end
     table.sort(captured, function(a, b)
         local pa, pb = place[a.name] or 10000, place[b.name] or 10000
         if pa ~= pb then return pa < pb end
@@ -461,7 +474,7 @@ end
 local function ScanChildren(parent, found)
     if not parent then return end
     local children = { parent:GetChildren() }
-    for i = 1, table.getn(children) do
+    for i = 1, getn(children) do
         if LooksLikeButton(children[i]) then found[children[i]] = true end
     end
 end
@@ -481,12 +494,12 @@ local function Scan(full)
         end
     end
     for name in pairs(GAME) do
-        local f = getglobal(name)
-        if IsFrame(f) and not byFrame[f] then found[f] = true end
+        local f = FindFrame(name)
+        if IsFrame(f) and not byFrame[f] and not Untouchable(f) then found[f] = true end
     end
     local new = 0
     for f in pairs(found) do
-        if not db.skip[f:GetName() or ""] then
+        if not db.skip[NameOf(f) or ""] then
             Capture(f)
             new = new + 1
         end
@@ -518,23 +531,23 @@ end
 -- left on the minimap, then the hidden ones.
 function MBB.List()
     local list, left, hidden = {}, {}, {}
-    for i = 1, table.getn(captured) do
+    for i = 1, getn(captured) do
         local rec = captured[i]
-        if rec.frame:GetName() then
+        if NameOf(rec.frame) then
             local isHidden = db.hidden[rec.name]
             table.insert(isHidden and hidden or list, { name = rec.name,
                 place = isHidden and "hidden" or "box", shown = rec.frame:IsShown() })
         end
     end
     for name in pairs(db.skip) do
-        local f = getglobal(name)
+        local f = FindFrame(name)
         if IsFrame(f) then table.insert(left, { name = name, place = "map", shown = f:IsShown() }) end
     end
     local function ByLabel(a, b) return string.lower(Label(a.name)) < string.lower(Label(b.name)) end
     table.sort(left, ByLabel)
     table.sort(hidden, ByLabel)
-    for i = 1, table.getn(left) do table.insert(list, left[i]) end
-    for i = 1, table.getn(hidden) do table.insert(list, hidden[i]) end
+    for i = 1, getn(left) do table.insert(list, left[i]) end
+    for i = 1, getn(hidden) do table.insert(list, hidden[i]) end
     return list
 end
 
@@ -548,7 +561,7 @@ function MBB.SetPlace(name, place)
         return
     end
     db.skip[name] = true
-    for i = table.getn(captured), 1, -1 do
+    for i = getn(captured), 1, -1 do
         if captured[i].name == name then
             Release(captured[i])
             table.remove(captured, i)
@@ -560,21 +573,21 @@ end
 -- Swaps a button with its neighbour in the box; by is -1 or 1.
 function MBB.Move(name, by)
     local known = {}
-    for i = 1, table.getn(db.order) do known[db.order[i]] = true end
+    for i = 1, getn(db.order) do known[db.order[i]] = true end
     local names = {}
-    for i = 1, table.getn(captured) do
+    for i = 1, getn(captured) do
         local rec = captured[i]
-        if rec.frame:GetName() then
+        if NameOf(rec.frame) then
             if not db.hidden[rec.name] then table.insert(names, rec.name) end
             if not known[rec.name] then table.insert(db.order, rec.name) end
         end
     end
     local other
-    for i = 1, table.getn(names) do
+    for i = 1, getn(names) do
         if names[i] == name then other = names[i + by] end
     end
     if not other then return end
-    for i = 1, table.getn(db.order) do
+    for i = 1, getn(db.order) do
         if db.order[i] == name then
             db.order[i] = other
         elseif db.order[i] == other then
@@ -648,20 +661,20 @@ SlashCmdList["MAPBUTTONBAR"] = function(msg)
     elseif msg == "reset" then
         MBB.ResetPosition()
     elseif msg == "list" then
-        Say(table.getn(captured) .. " captured:")
-        for i = 1, table.getn(captured) do
+        Say(getn(captured) .. " captured:")
+        for i = 1, getn(captured) do
             Say("  " .. Label(captured[i].name) .. " - " .. captured[i].name .. (db.hidden[captured[i].name] and " (hidden by you)"
                 or captured[i].frame:IsShown() and "" or " (not showing right now)"))
         end
     elseif msg == "release" then
-        for i = 1, table.getn(captured) do Release(captured[i]) end
+        for i = 1, getn(captured) do Release(captured[i]) end
         captured = {}
         released = true
         Layout()
         Say("Buttons are back on the minimap. Type /mapbar scan to collect them again.")
     elseif msg == "scan" then
         released = false
-        Say(Scan(true) .. " new, " .. table.getn(captured) .. " in total.")
+        Say(Scan(true) .. " new, " .. getn(captured) .. " in total.")
     elseif msg == "options" then
         MBB.ToggleOptions()
     else

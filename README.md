@@ -1,13 +1,15 @@
 # MapButtonBar
 
-A World of Warcraft 1.12 (Turtle / Octo client) addon. It takes the buttons other addons pile up around your minimap and puts them in one movable box you can minimize.
+A World of Warcraft addon for the 1.12 client (Turtle / Octo) and WoW Forever. It takes the buttons other addons pile up around your minimap and puts them in one movable box you can minimize.
 
 ## Install
-Copy this folder into `Interface/AddOns/`, make sure it is named `MapButtonBar`, and restart the game.
+- **WowUp (WoW Forever):** choose Get Addons, Install from URL, and paste this repository's address. Updates show up in WowUp.
+- **By hand:** download the zip from the [latest release](https://github.com/ruin9k-beep/MapButtonBar/releases/latest), unzip it into `Interface/AddOns/`, and restart the game. The same zip works in both clients.
 
 ## Features
 - Finds addon buttons by itself, including ones that appear late or are not attached to the minimap. Map pins from quest and gathering addons are left alone.
 - Also takes the game's own donation shop, battleground, group finder, radio and unread mail buttons. Tracking, zoom and the clock stay on the minimap.
+- On WoW Forever it takes the game's unread mail icon. The queue eye stays where it is, because the game's own Edit Mode controls it. Buttons the game protects in combat are left alone.
 - Minimizes to one small round button. Position and open or minimized state are saved.
 - Make it a bar or a box: choose how many buttons go in a row.
 - Buttons that an addon hides take up no space, and the mail icon only shows while you have unread mail.
