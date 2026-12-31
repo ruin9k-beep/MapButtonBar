@@ -17,7 +17,7 @@ A World of Warcraft addon for the 1.12 client (Turtle / Octo) and WoW Forever. I
 
 ## Use
 - Left-click the round bag button to open or minimize the box. Drag it, or the edge of the box, to move everything.
-- Click the gear at the end of the box, or right-click the bag button, for the options: buttons per row, box size, spacing, background, position lock, button order, and where each button goes.
+- Right-click the bag button for the options: buttons per row, box size, spacing, background, position lock, button order, and where each button goes.
 - Buttons can't be dragged while they are in the box.
 
 ## Commands

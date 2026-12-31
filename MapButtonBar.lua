@@ -59,7 +59,6 @@ local EXTRA = { TmogButton = true }
 local bar = CreateFrame("Frame", "MapButtonBarFrame", UIParent)
 -- The small button that opens and closes the box. The box hangs off it.
 local toggle = CreateFrame("Button", "MapButtonBarToggle", UIParent)
-local gear = CreateFrame("Button", "MapButtonBarGear", bar)   -- opens the options
 -- Buttons you hide live in here. It never shows, so neither do they, even
 -- when their addon calls Show.
 local closet = CreateFrame("Frame", "MapButtonBarCloset", UIParent)
@@ -323,33 +322,21 @@ toggle:SetScript("OnDragStart", StartDrag)
 toggle:SetScript("OnDragStop", StopDrag)
 toggle:Hide()
 
--- Gives a button the usual round minimap look.
-local function Dress(button, texture)
-    button:SetWidth(BUTTON)
-    button:SetHeight(BUTTON)
-    button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-    local icon = button:CreateTexture(nil, "BACKGROUND")
-    icon:SetTexture(texture)
-    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    icon:SetWidth(20)
-    icon:SetHeight(20)
-    icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -6)
-    local ring = button:CreateTexture(nil, "OVERLAY")
-    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    ring:SetWidth(53)
-    ring:SetHeight(53)
-    ring:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
-end
-Dress(toggle, "Interface\\Icons\\INV_Misc_Bag_08")
-Dress(gear, "Interface\\Icons\\INV_Misc_Gear_01")
-gear:RegisterForClicks("LeftButtonUp")
-gear:SetScript("OnClick", function() MBB.ToggleOptions() end)
-gear:SetScript("OnEnter", function()
-    GameTooltip:SetOwner(this, "ANCHOR_LEFT")
-    GameTooltip:SetText("MapButtonBar options")
-    GameTooltip:Show()
-end)
-gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+-- The usual round minimap look.
+toggle:SetWidth(BUTTON)
+toggle:SetHeight(BUTTON)
+toggle:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+local icon = toggle:CreateTexture(nil, "BACKGROUND")
+icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+icon:SetWidth(20)
+icon:SetHeight(20)
+icon:SetPoint("TOPLEFT", toggle, "TOPLEFT", 7, -6)
+local ring = toggle:CreateTexture(nil, "OVERLAY")
+ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+ring:SetWidth(53)
+ring:SetHeight(53)
+ring:SetPoint("TOPLEFT", toggle, "TOPLEFT", 0, 0)
 
 bar:SetFrameStrata("MEDIUM")
 bar:SetBackdrop({
@@ -392,18 +379,18 @@ local function Layout()
             count = count + 1
         end
     end
-    gear:ClearAllPoints()        -- always the last one in the box
-    PlaceInCell(count, gear.SetPoint, gear)
-    count = count + 1
-
+    toggle:Show()
+    if count == 0 or db.minimized then   -- nothing to show, or closed
+        bar:Hide()
+        return
+    end
     local columns, rows = math.min(count, db.columns), math.ceil(count / db.columns)
     bar:SetWidth(2 * PAD + BUTTON * columns + db.spacing * (columns - 1))
     bar:SetHeight(2 * PAD + BUTTON * rows + db.spacing * (rows - 1))
     bar:SetScale(db.scale)
     bar:SetBackdropColor(0, 0, 0, db.opacity)
     bar:SetBackdropBorderColor(1, 1, 1, db.opacity)
-    toggle:Show()
-    if db.minimized then bar:Hide() else bar:Show() end
+    bar:Show()
 end
 
 local function SetMinimized(minimized)
