@@ -1,0 +1,9 @@
+## Interface: 11200
+## Title: MapButtonBar
+## Notes: Gathers the minimap buttons of your other addons into one box. Type /mapbar.
+## Author: ruin9k
+## Version: 0.4.0
+## SavedVariables: MapButtonBarDB
+
+MapButtonBar.lua
+Options.lua
